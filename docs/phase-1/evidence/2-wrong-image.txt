@@ -1,0 +1,122 @@
+Recorded 2026-12-26 15:42:18
+== CAUSE: use an image tag that does not exist ==
+
+> kubectl patch deployment checkout-api -n shop --patch-file k8s/faults/bad-image.yaml
+deployment.apps/checkout-api patched
+Seen after 69 s: ErrImagePull or ImagePullBackOff
+Seen after 18 s: ImagePullBackOff
+
+== DIAGNOSE ==
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS             RESTARTS      AGE
+checkout-api-58c78b4dc7-2vcqj   1/1     Running            1 (86s ago)   3m26s
+checkout-api-7c8c8f5fcb-8s2fr   0/1     ImagePullBackOff   0             39s
+
+> kubectl describe pod checkout-api-7c8c8f5fcb-8s2fr -n shop
+Name:             checkout-api-7c8c8f5fcb-8s2fr
+Namespace:        shop
+Priority:         0
+Service Account:  default
+Node:             responder-control-plane/172.20.0.2
+Start Time:       Sat, 26 Dec 2026 15:43:10 +0530
+Labels:           app=checkout-api
+                  pod-template-hash=7c8c8f5fcb
+Annotations:      <none>
+Status:           Pending
+IP:               10.244.0.11
+IPs:
+  IP:           10.244.0.11
+Controlled By:  ReplicaSet/checkout-api-7c8c8f5fcb
+Containers:
+  checkout-api:
+    Container ID:   
+    Image:          checkout-api:9.9-missing
+    Image ID:       
+    Port:           8000/TCP
+    Host Port:      0/TCP
+    State:          Waiting
+      Reason:       ImagePullBackOff
+    Ready:          False
+    Restart Count:  0
+    Limits:
+      memory:  512Mi
+    Requests:
+      cpu:      100m
+      memory:   128Mi
+    Liveness:   http-get http://:8000/health delay=10s timeout=1s period=10s #success=1 #failure=3
+    Readiness:  http-get http://:8000/health delay=0s timeout=1s period=10s #success=1 #failure=3
+    Environment Variables from:
+      checkout-api  ConfigMap  Optional: false
+    Environment:    <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-5lzwx (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-5lzwx:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                From               Message
+  ----     ------     ----               ----               -------
+  Normal   Scheduled  45s                default-scheduler  Successfully assigned shop/checkout-api-7c8c8f5fcb-8s2fr to responder-control-plane
+  Normal   BackOff    28s                kubelet            spec.containers{checkout-api}: Back-off pulling image "checkout-api:9.9-missing"
+  Warning  Failed     28s                kubelet            spec.containers{checkout-api}: Error: ImagePullBackOff
+  Normal   Pulling    15s (x2 over 32s)  kubelet            spec.containers{checkout-api}: Pulling image "checkout-api:9.9-missing"
+  Warning  Failed     10s (x2 over 29s)  kubelet            spec.containers{checkout-api}: Failed to pull image "checkout-api:9.9-missing": failed to pull and unpack image "docker.io/library/checkout-api:9.9-missing": failed to resolve reference "docker.io/library/checkout-api:9.9-missing": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+  Warning  Failed     10s (x2 over 29s)  kubelet            spec.containers{checkout-api}: Error: ErrImagePull
+
+> kubectl get events -n shop --field-selector reason=Failed --sort-by=.lastTimestamp
+LAST SEEN   TYPE      REASON   OBJECT                              MESSAGE
+40m         Warning   Failed   pod/checkout-api-58c78b4dc7-wt4rd   Failed to pull image "checkout-api:2.4": failed to pull and unpack image "docker.io/library/checkout-api:2.4": failed to resolve reference "docker.io/library/checkout-api:2.4": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+40m         Warning   Failed   pod/checkout-api-58c78b4dc7-wt4rd   Error: ErrImagePull
+38m         Warning   Failed   pod/checkout-api-58c78b4dc7-wt4rd   Error: ImagePullBackOff
+14s         Warning   Failed   pod/checkout-api-7c8c8f5fcb-8s2fr   Failed to pull image "checkout-api:9.9-missing": failed to pull and unpack image "docker.io/library/checkout-api:9.9-missing": failed to resolve reference "docker.io/library/checkout-api:9.9-missing": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+14s         Warning   Failed   pod/checkout-api-7c8c8f5fcb-8s2fr   Error: ErrImagePull
+2s          Warning   Failed   pod/checkout-api-7c8c8f5fcb-8s2fr   Error: ImagePullBackOff
+
+> kubectl rollout history deployment/checkout-api -n shop
+deployment.apps/checkout-api 
+REVISION  CHANGE-CAUSE
+4         <none>
+5         <none>
+6         <none>
+
+The old pod is still running. Does the Service still answer?
+
+> kubectl exec checkout-api-58c78b4dc7-2vcqj -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/health', method='GET'), timeout=20).read().decode())
+{"status":"ok"}
+RESULT: Wrong image: seen ErrImagePull, then ImagePullBackOff; Service still answered True
+
+== FIX: roll back to the previous version ==
+
+> kubectl rollout undo deployment/checkout-api -n shop
+Warning: resource deployments/checkout-api was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/checkout-api rolled back
+
+> kubectl apply -n shop -f k8s/base/
+configmap/checkout-api unchanged
+deployment.apps/checkout-api unchanged
+service/checkout-api unchanged
+
+> kubectl rollout status deployment/checkout-api -n shop --timeout=180s
+deployment "checkout-api" successfully rolled out
+Waiting for old pods to finish
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS    RESTARTS        AGE
+checkout-api-58c78b4dc7-2vcqj   1/1     Running   1 (2m28s ago)   4m28s
+RESULT: Wrong image: app recovered True

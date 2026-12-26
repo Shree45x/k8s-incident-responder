@@ -1,0 +1,138 @@
+Recorded 2026-12-26 15:44:50
+== CAUSE: remove PAYMENT_URL, then restart ==
+
+> kubectl patch configmap checkout-api -n shop --type=merge --patch-file k8s/faults/missing-payment-url.yaml
+configmap/checkout-api patched
+
+> kubectl rollout restart deployment/checkout-api -n shop
+deployment.apps/checkout-api restarted
+Seen after 108 s: CrashLoopBackOff
+
+== DIAGNOSE ==
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS             RESTARTS        AGE
+checkout-api-58c78b4dc7-2vcqj   1/1     Running            1 (4m25s ago)   6m25s
+checkout-api-84d8fd47b8-55pmr   0/1     CrashLoopBackOff   2 (16s ago)     108s
+
+> kubectl describe pod checkout-api-84d8fd47b8-55pmr -n shop
+Name:             checkout-api-84d8fd47b8-55pmr
+Namespace:        shop
+Priority:         0
+Service Account:  default
+Node:             responder-control-plane/172.20.0.2
+Start Time:       Sat, 26 Dec 2026 15:45:02 +0530
+Labels:           app=checkout-api
+                  pod-template-hash=84d8fd47b8
+Annotations:      kubectl.kubernetes.io/restartedAt: 2026-12-26T15:44:57+05:30
+Status:           Running
+IP:               10.244.0.12
+IPs:
+  IP:           10.244.0.12
+Controlled By:  ReplicaSet/checkout-api-84d8fd47b8
+Containers:
+  checkout-api:
+    Container ID:   containerd://7fb61d2af20334cd53a4870c4a2a1bd90ea92e4a76d2706d42371525cca67b6e
+    Image:          checkout-api:2.4
+    Image ID:       docker.io/library/import-2026-12-26@sha256:d7e842028be4f03f2a32fb48f75ea7d46fce47ca702cef43d91d165f88f4101d
+    Port:           8000/TCP
+    Host Port:      0/TCP
+    State:          Waiting
+      Reason:       CrashLoopBackOff
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Sat, 26 Dec 2026 15:46:20 +0530
+      Finished:     Sat, 26 Dec 2026 15:46:31 +0530
+    Ready:          False
+    Restart Count:  2
+    Limits:
+      memory:  512Mi
+    Requests:
+      cpu:      100m
+      memory:   128Mi
+    Liveness:   http-get http://:8000/health delay=10s timeout=1s period=10s #success=1 #failure=3
+    Readiness:  http-get http://:8000/health delay=0s timeout=1s period=10s #success=1 #failure=3
+    Environment Variables from:
+      checkout-api  ConfigMap  Optional: false
+    Environment:    <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-dhfd9 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-dhfd9:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                 From               Message
+  ----     ------     ----                ----               -------
+  Normal   Scheduled  108s                default-scheduler  Successfully assigned shop/checkout-api-84d8fd47b8-55pmr to responder-control-plane
+  Normal   Killing    37s                 kubelet            spec.containers{checkout-api}: Container checkout-api failed liveness probe, will be restarted
+  Normal   Pulled     32s (x3 over 98s)   kubelet            spec.containers{checkout-api}: Container image "checkout-api:2.4" already present on machine and can be accessed by the pod
+  Normal   Created    31s (x3 over 98s)   kubelet            spec.containers{checkout-api}: Container created
+  Normal   Started    30s (x3 over 96s)   kubelet            spec.containers{checkout-api}: Container started
+  Warning  Unhealthy  17s (x12 over 95s)  kubelet            spec.containers{checkout-api}: Readiness probe failed: Get "http://10.244.0.12:8000/health": dial tcp 10.244.0.12:8000: connect: connection refused
+  Warning  Unhealthy  17s (x4 over 76s)   kubelet            spec.containers{checkout-api}: Liveness probe failed: Get "http://10.244.0.12:8000/health": dial tcp 10.244.0.12:8000: connect: connection refused
+  Warning  BackOff    7s (x2 over 16s)    kubelet            spec.containers{checkout-api}: Back-off restarting failed container checkout-api in pod checkout-api-84d8fd47b8-55pmr_shop(a5b77e00-11d6-4370-9399-9b96134adebf)
+
+> kubectl logs checkout-api-84d8fd47b8-55pmr -n shop --previous --tail=5
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/app/main.py", line 8, in <module>
+    raise RuntimeError("PAYMENT_URL is missing. Set it before starting checkout-api.")
+RuntimeError: PAYMENT_URL is missing. Set it before starting checkout-api.
+
+> kubectl get configmap checkout-api -n shop -o yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","data":{"PAYMENT_URL":"http://payments.example"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"checkout-api","namespace":"shop"}}
+  creationTimestamp: "2026-12-26T09:30:29Z"
+  name: checkout-api
+  namespace: shop
+  resourceVersion: "4671"
+  uid: bebe6adc-e914-4374-8b69-096fe8a866a5
+
+Difference from the known-good file in Git:
+
+The old pod is still running. Does the Service still answer?
+
+> kubectl exec checkout-api-58c78b4dc7-2vcqj -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/health', method='GET'), timeout=20).read().decode())
+{"status":"ok"}
+RESULT: Missing setting: seen CrashLoopBackOff, exit code 1, restarts 2; Service still answered True
+
+== FIX: restore PAYMENT_URL, then restart ==
+
+> kubectl apply -n shop -f k8s/base/
+configmap/checkout-api configured
+deployment.apps/checkout-api unchanged
+service/checkout-api unchanged
+
+> kubectl rollout restart deployment/checkout-api -n shop
+deployment.apps/checkout-api restarted
+
+> kubectl rollout status deployment/checkout-api -n shop --timeout=180s
+Waiting for deployment spec update to be observed...
+I1226 15:49:42.651448   17164 reflector.go:664] "Warning: watch ended with error" reflector="k8s.io/client-go/tools/watch/informerwatcher.go:162" type="*unstructured.Unstructured" err="an error on the server (\"unable to decode an event from the watch stream: http2: client connection lost\") has prevented the request from succeeding"
+E1226 15:51:25.031702   17164 reflector.go:227] "Failed to watch" err="failed to list *unstructured.Unstructured: Get \"https://127.0.0.1:58241/apis/apps/v1/namespaces/shop/deployments?fieldSelector=metadata.name%3Dcheckout-api&resourceVersion=4954\": net/http: TLS handshake timeout" reflector="k8s.io/client-go/tools/watch/informerwatcher.go:162" type="*unstructured.Unstructured"
+error: timed out waiting for the condition
+Waiting for old pods to finish
+
+> kubectl get pods -n shop
+Unable to connect to the server: net/http: TLS handshake timeout
+RESULT: Missing setting: app recovered False
