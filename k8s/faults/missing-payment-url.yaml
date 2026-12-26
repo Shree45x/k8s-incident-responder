@@ -1,0 +1,5 @@
+# Fault: missing setting.
+# null deletes the key. Restart the Deployment afterwards, because running
+# pods keep the environment variables they started with.
+data:
+  PAYMENT_URL: null

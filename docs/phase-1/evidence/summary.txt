@@ -1,0 +1,8 @@
+Phase 1 results, 2026-12-26 15:36
+Baseline: app healthy
+Out of memory: seen OOMKilled, exit code 137, restarts 1
+Out of memory: app recovered True, same 300 MB request now works False
+Wrong image: seen ErrImagePull, then ImagePullBackOff; Service still answered True
+Wrong image: app recovered True
+Missing setting: seen CrashLoopBackOff, exit code 1, restarts 2; Service still answered True
+Missing setting: app recovered False

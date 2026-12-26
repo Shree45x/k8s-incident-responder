@@ -1,0 +1,194 @@
+Recorded 2026-12-26 15:37:29
+== CAUSE: lower the memory limit to 128Mi, then use 300 MB ==
+
+> kubectl patch deployment checkout-api -n shop --patch-file k8s/faults/oom-128mb.yaml
+deployment.apps/checkout-api patched
+
+> kubectl rollout status deployment/checkout-api -n shop --timeout=180s
+Waiting for deployment spec update to be observed...
+Waiting for deployment spec update to be observed...
+Waiting for deployment "checkout-api" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+deployment "checkout-api" successfully rolled out
+Seen after 8 s: new pod ready with a 128Mi limit
+
+> kubectl exec checkout-api-6d7b965875-f4rqx -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://127.0.0.1:8000/use-memory?mb=300', method='POST'), timeout=20).read().decode())
+command terminated with exit code 137
+Seen after 16 s: OOMKilled
+
+== DIAGNOSE ==
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS    RESTARTS      AGE
+checkout-api-6d7b965875-f4rqx   0/1     Running   1 (16s ago)   2m7s
+
+> kubectl describe pod checkout-api-6d7b965875-f4rqx -n shop
+Name:             checkout-api-6d7b965875-f4rqx
+Namespace:        shop
+Priority:         0
+Service Account:  default
+Node:             responder-control-plane/172.20.0.2
+Start Time:       Sat, 26 Dec 2026 15:37:50 +0530
+Labels:           app=checkout-api
+                  pod-template-hash=6d7b965875
+Annotations:      <none>
+Status:           Running
+IP:               10.244.0.9
+IPs:
+  IP:           10.244.0.9
+Controlled By:  ReplicaSet/checkout-api-6d7b965875
+Containers:
+  checkout-api:
+    Container ID:   containerd://68e26919119dd6d7db233b6f979cc573673d38d094b2c7c47acb1783fbc3f22e
+    Image:          checkout-api:2.4
+    Image ID:       docker.io/library/import-2026-12-26@sha256:d7e842028be4f03f2a32fb48f75ea7d46fce47ca702cef43d91d165f88f4101d
+    Port:           8000/TCP
+    Host Port:      0/TCP
+    State:          Running
+      Started:      Sat, 26 Dec 2026 15:39:49 +0530
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Sat, 26 Dec 2026 15:38:22 +0530
+      Finished:     Sat, 26 Dec 2026 15:39:38 +0530
+    Ready:          False
+    Restart Count:  1
+    Limits:
+      memory:  128Mi
+    Requests:
+      cpu:      100m
+      memory:   128Mi
+    Liveness:   http-get http://:8000/health delay=10s timeout=1s period=10s #success=1 #failure=3
+    Readiness:  http-get http://:8000/health delay=0s timeout=1s period=10s #success=1 #failure=3
+    Environment Variables from:
+      checkout-api  ConfigMap  Optional: false
+    Environment:    <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-ddg9d (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-ddg9d:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                From               Message
+  ----     ------     ----               ----               -------
+  Normal   Scheduled  2m5s               default-scheduler  Successfully assigned shop/checkout-api-6d7b965875-f4rqx to responder-control-plane
+  Warning  Unhealthy  82s                kubelet            spec.containers{checkout-api}: Liveness probe failed: Get "http://10.244.0.9:8000/health": dial tcp 10.244.0.9:8000: connect: connection refused
+  Warning  Unhealthy  80s (x4 over 94s)  kubelet            spec.containers{checkout-api}: Readiness probe failed: Get "http://10.244.0.9:8000/health": dial tcp 10.244.0.9:8000: connect: connection refused
+  Warning  Unhealthy  21s                kubelet            spec.containers{checkout-api}: Liveness probe failed: Get "http://10.244.0.9:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy  19s                kubelet            spec.containers{checkout-api}: Readiness probe failed: Get "http://10.244.0.9:8000/health": read tcp 10.244.0.1:34694->10.244.0.9:8000: read: connection reset by peer (Client.Timeout exceeded while awaiting headers)
+  Normal   Pulled     15s (x2 over 95s)  kubelet            spec.containers{checkout-api}: Container image "checkout-api:2.4" already present on machine and can be accessed by the pod
+  Normal   Created    14s (x2 over 95s)  kubelet            spec.containers{checkout-api}: Container created
+  Normal   Started    7s (x2 over 94s)   kubelet            spec.containers{checkout-api}: Container started
+
+> kubectl logs checkout-api-6d7b965875-f4rqx -n shop --previous --tail=20
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     10.244.0.1:42450 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:42454 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:48536 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:48538 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:56702 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:56708 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:37410 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:37414 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:45340 - "GET /health HTTP/1.1" 200 OK
+INFO:     10.244.0.1:45354 - "GET /health HTTP/1.1" 200 OK
+
+> kubectl rollout history deployment/checkout-api -n shop
+deployment.apps/checkout-api 
+REVISION  CHANGE-CAUSE
+3         <none>
+4         <none>
+
+RESULT: Out of memory: seen OOMKilled, exit code 137, restarts 1
+
+== FIX: restore the 512Mi limit, then repeat the same request ==
+
+> kubectl apply -n shop -f k8s/base/
+configmap/checkout-api unchanged
+deployment.apps/checkout-api configured
+service/checkout-api unchanged
+
+> kubectl rollout status deployment/checkout-api -n shop --timeout=180s
+Waiting for deployment spec update to be observed...
+Waiting for deployment spec update to be observed...
+Waiting for deployment "checkout-api" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+deployment "checkout-api" successfully rolled out
+Waiting for old pods to finish
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS    RESTARTS   AGE
+checkout-api-58c78b4dc7-2vcqj   1/1     Running   0          68s
+
+> kubectl exec checkout-api-58c78b4dc7-2vcqj -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://127.0.0.1:8000/use-memory?mb=300', method='POST'), timeout=20).read().decode())
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/urllib/request.py", line 1357, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/local/lib/python3.12/http/client.py", line 1386, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/local/lib/python3.12/http/client.py", line 1432, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/local/lib/python3.12/http/client.py", line 1381, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/local/lib/python3.12/http/client.py", line 1141, in _send_output
+    self.send(msg)
+  File "/usr/local/lib/python3.12/http/client.py", line 1085, in send
+    self.connect()
+  File "/usr/local/lib/python3.12/http/client.py", line 1051, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/socket.py", line 865, in create_connection
+    raise exceptions[0]
+  File "/usr/local/lib/python3.12/socket.py", line 850, in create_connection
+    sock.connect(sa)
+ConnectionRefusedError: [Errno 111] Connection refused
+System.Management.Automation.RemoteException
+During handling of the above exception, another exception occurred:
+System.Management.Automation.RemoteException
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/local/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/urllib/request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/urllib/request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/urllib/request.py", line 1386, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/urllib/request.py", line 1360, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+command terminated with exit code 1
+
+> kubectl get pods -n shop
+NAME                            READY   STATUS    RESTARTS   AGE
+checkout-api-58c78b4dc7-2vcqj   1/1     Running   0          116s
+RESULT: Out of memory: app recovered True, same 300 MB request now works False
