@@ -1,59 +1,44 @@
-Recorded 2026-12-26 15:36:55
+Recorded 2026-12-26 17:44:35
 Health check problems before the tests:
 
 > kubectl get pods -n shop
-NAME                            READY   STATUS    RESTARTS   AGE
-checkout-api-58c78b4dc7-lcncg   1/1     Running   0          6m37s
+NAME                            READY   STATUS    RESTARTS        AGE
+checkout-api-585dd95cfd-mlsw8   1/1     Running   3 (7m47s ago)   88m
 
 > kubectl get events -n shop --field-selector reason=Unhealthy --sort-by=.lastTimestamp
 LAST SEEN   TYPE      REASON      OBJECT                              MESSAGE
-13m         Warning   Unhealthy   pod/checkout-api-58c78b4dc7-4h582   Liveness probe failed: Get "http://10.244.0.6:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-8m32s       Warning   Unhealthy   pod/checkout-api-58c78b4dc7-4h582   Readiness probe failed: Get "http://10.244.0.6:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-7m14s       Warning   Unhealthy   pod/checkout-api-58c78b4dc7-4h582   Readiness probe failed: Get "http://10.244.0.6:8000/health": dial tcp 10.244.0.6:8000: connect: connection refused
-7m8s        Warning   Unhealthy   pod/checkout-api-6d7b965875-vzbhv   Readiness probe failed: Get "http://10.244.0.7:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-7m7s        Warning   Unhealthy   pod/checkout-api-6d7b965875-vzbhv   Liveness probe failed: Get "http://10.244.0.7:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-6m48s       Warning   Unhealthy   pod/checkout-api-6d7b965875-vzbhv   Liveness probe failed: Get "http://10.244.0.7:8000/health": dial tcp 10.244.0.7:8000: connect: connection refused
-5m22s       Warning   Unhealthy   pod/checkout-api-6d7b965875-vzbhv   Readiness probe failed: Get "http://10.244.0.7:8000/health": dial tcp 10.244.0.7:8000: connect: connection refused
-19s         Warning   Unhealthy   pod/checkout-api-58c78b4dc7-lcncg   Readiness probe failed: Get "http://10.244.0.8:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-19s         Warning   Unhealthy   pod/checkout-api-58c78b4dc7-lcncg   Liveness probe failed: Get "http://10.244.0.8:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
-9s          Warning   Unhealthy   pod/checkout-api-58c78b4dc7-lcncg   Readiness probe failed: Get "http://10.244.0.8:8000/health": dial tcp 10.244.0.8:8000: connect: connection refused
+60m         Warning   Unhealthy   pod/checkout-api-585dd95cfd-mlsw8   Liveness probe failed: Get "http://10.244.0.13:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m33s       Warning   Unhealthy   pod/checkout-api-585dd95cfd-mlsw8   Readiness probe failed: Get "http://10.244.0.13:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+77s         Warning   Unhealthy   pod/checkout-api-585dd95cfd-mlsw8   Readiness probe failed: Get "http://10.244.0.13:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+77s         Warning   Unhealthy   pod/checkout-api-585dd95cfd-mlsw8   Liveness probe failed: Get "http://10.244.0.13:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
 
 > docker stats --no-stream
-CONTAINER ID   NAME                                                                                                                CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O        PIDS
-d436630a53c3   k8s_storage-provisioner_storage-provisioner_kube-system_1789d224-22f2-4887-8f14-fc37af95a8e8_4                      45.70%    7.953MiB / 3.497GiB   0.22%     0B / 0B          3.09MB / 0B      7
-193c00362e1e   responder-control-plane                                                                                             504.00%   993.3MiB / 3.497GiB   27.74%    399kB / 3.14MB   654MB / 1.02GB   316
-3b44383e2523   k8s_coredns_coredns-589f44dc88-79v5s_kube-system_62f4c390-4918-4382-9d30-734989d895a9_1                             5.85%     19.65MiB / 170MiB     11.56%    0B / 0B          36.7MB / 0B      17
-b8463db14ac8   k8s_coredns_coredns-589f44dc88-ws9bv_kube-system_48960c75-f158-420c-a537-9be6c43a07c2_1                             5.45%     18.95MiB / 170MiB     11.14%    0B / 0B          40.2MB / 0B      17
-ff4ef3238894   k8s_vpnkit-controller_vpnkit-controller_kube-system_1653ac42-4425-47e6-9bef-c72008cccbfc_1                          0.00%     17.12MiB / 3.497GiB   0.48%     0B / 0B          40.3MB / 0B      14
-b1f15f4c5ac6   k8s_kube-proxy_kube-proxy-q8t72_kube-system_bfd3ca17-6039-4ca3-ba7b-1a35c71df6bc_1                                  4.54%     27.62MiB / 3.497GiB   0.77%     0B / 0B          60.5MB / 0B      12
-12ea8da9c0d3   k8s_POD_coredns-589f44dc88-ws9bv_kube-system_48960c75-f158-420c-a537-9be6c43a07c2_1                                 0.00%     308KiB / 3.497GiB     0.01%     0B / 0B          0B / 0B          1
-4053c230b77a   k8s_POD_coredns-589f44dc88-79v5s_kube-system_62f4c390-4918-4382-9d30-734989d895a9_1                                 0.00%     304KiB / 3.497GiB     0.01%     0B / 0B          0B / 0B          1
-f5ff11fb0344   k8s_POD_storage-provisioner_kube-system_1789d224-22f2-4887-8f14-fc37af95a8e8_1                                      0.00%     408KiB / 3.497GiB     0.01%     0B / 0B          111kB / 0B       1
-4ee650d4c72c   k8s_POD_vpnkit-controller_kube-system_1653ac42-4425-47e6-9bef-c72008cccbfc_1                                        0.00%     304KiB / 3.497GiB     0.01%     0B / 0B          0B / 0B          1
-3a587c053fd2   k8s_POD_kube-proxy-q8t72_kube-system_bfd3ca17-6039-4ca3-ba7b-1a35c71df6bc_1                                         0.00%     316KiB / 3.497GiB     0.01%     0B / 0B          0B / 0B          1
-785fa590bb04   k8s_kube-scheduler_kube-scheduler-docker-desktop_kube-system_eab10ac390359b6ff4f33dbae393d2a9_1                     10.24%    36.24MiB / 3.497GiB   1.01%     0B / 0B          60.4MB / 119kB   18
-1fd2e7027b7a   k8s_etcd_etcd-docker-desktop_kube-system_4acc1328ab7e68fec0857f9126264677_1                                         16.67%    52.75MiB / 3.497GiB   1.47%     0B / 0B          50.7MB / 168MB   19
-522647d06e88   k8s_kube-apiserver_kube-apiserver-docker-desktop_kube-system_5ce8d7af677ba469b791b5db85171bd0_1                     144.67%   243.5MiB / 3.497GiB   6.80%     0B / 0B          115MB / 1.77MB   20
-16b5bfded41f   k8s_kube-controller-manager_kube-controller-manager-docker-desktop_kube-system_734f5d72a86b6a61ee62d22d5e73e168_1   152.88%   65.74MiB / 3.497GiB   1.84%     0B / 0B          92.2MB / 287kB   14
-996e383ac17a   k8s_POD_kube-controller-manager-docker-desktop_kube-system_734f5d72a86b6a61ee62d22d5e73e168_1                       0.00%     212KiB / 3.497GiB     0.01%     0B / 0B          57.3kB / 0B      1
-b9586bdce17e   k8s_POD_etcd-docker-desktop_kube-system_4acc1328ab7e68fec0857f9126264677_1                                          0.00%     208KiB / 3.497GiB     0.01%     0B / 0B          0B / 0B          1
-ec57f05945ce   k8s_POD_kube-apiserver-docker-desktop_kube-system_5ce8d7af677ba469b791b5db85171bd0_1                                0.00%     212KiB / 3.497GiB     0.01%     0B / 0B          147kB / 0B       1
-0edbe5f43e88   k8s_POD_kube-scheduler-docker-desktop_kube-system_eab10ac390359b6ff4f33dbae393d2a9_1                                0.00%     284KiB / 3.497GiB     0.01%     0B / 0B          504kB / 0B       1
+CONTAINER ID   NAME                      CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O        PIDS
+193c00362e1e   responder-control-plane   73.23%    1.051GiB / 3.497GiB   30.06%    1.02MB / 4.91MB   777MB / 1.19GB   337
 
 > kubectl apply -n shop -f k8s/base/
+configmap/checkout-api unchanged
+deployment.apps/checkout-api configured
+service/checkout-api unchanged
+
 > kubectl rollout status deployment/checkout-api -n shop --timeout=180s
+Waiting for deployment "checkout-api" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "checkout-api" rollout to finish: 1 old replicas are pending termination...
 deployment "checkout-api" successfully rolled out
 Waiting for old pods to finish
+Seen after 1 s: app ready
 
 > kubectl get pods -n shop
-NAME                            READY   STATUS    RESTARTS      AGE
-checkout-api-58c78b4dc7-lcncg   0/1     Running   1 (16s ago)   7m1s
-> kubectl exec  -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/health', method='GET'), timeout=20).read().decode())
-error: pod, type/name or --filename must be specified
+NAME                         READY   STATUS    RESTARTS   AGE
+checkout-api-fd65f66-tk6ls   1/1     Running   0          32s
 
-> kubectl exec  -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/checkout', method='POST'), timeout=20).read().decode())
-error: pod, type/name or --filename must be specified
+> kubectl exec checkout-api-fd65f66-tk6ls -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/health', method='GET'), timeout=20).read().decode())
+{"status":"ok"}
 
-> kubectl exec  -n shop -- python -c import time, urllib.request as u; f = lambda: (time.perf_counter(), u.urlopen('http://127.0.0.1:8000/health').read(), time.perf_counter()); r = [f() for _ in range(20)]; print('slowest of 20 /health calls in ms:', round(max(c - a for a, b, c in r) * 1000, 1))
-error: pod, type/name or --filename must be specified
+> kubectl exec checkout-api-fd65f66-tk6ls -n shop -- python -c import urllib.request as u; print(u.urlopen(u.Request('http://checkout-api/checkout', method='POST'), timeout=20).read().decode())
+{"order_id":"db0e1312-ef77-496b-baab-594fe0b88854","status":"confirmed"}
+
+> kubectl exec checkout-api-fd65f66-tk6ls -n shop -- python -c import time, urllib.request as u; f = lambda: (time.perf_counter(), u.urlopen('http://127.0.0.1:8000/health').read(), time.perf_counter()); r = [f() for _ in range(20)]; print('slowest of 20 /health calls in ms:', round(max(c - a for a, b, c in r) * 1000, 1))
+slowest of 20 /health calls in ms: 51.6
 RESULT: Baseline: app healthy
