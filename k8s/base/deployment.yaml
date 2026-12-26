@@ -27,12 +27,21 @@ spec:
               memory: 128Mi
             limits:
               memory: 512Mi
+          # Gives a slow start up to 2 minutes. The other two checks wait for it.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /health
               port: 8000
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 10
+            timeoutSeconds: 5
