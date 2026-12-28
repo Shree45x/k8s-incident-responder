@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from kubernetes.client import ApiException
 
-from responder.tools.logs import MAX_LINES, get_logs
+from responder.tools.logs import MAX_LINES, READ_LINES, get_logs
 
 
 class FakeApi:
@@ -57,10 +57,25 @@ def test_secret_at_the_cut_point_is_still_hidden():
     assert result.endswith("[cut]")
 
 
+def test_passed_health_checks_do_not_push_out_the_real_error():
+    passed = b'INFO: 10.244.0.1:48248 - "GET /health HTTP/1.1" 200 OK\n'
+    failed = b'INFO: 10.244.0.1:48249 - "GET /health HTTP/1.1" 500 Internal Server Error\n'
+    log = b"database connection timeout\n" + failed + passed * 200
+    logs = get_logs("checkout-api-1", api=FakeApi(log, NO_LOG))
+    assert logs.current == ["database connection timeout", failed.decode().strip()]
+
+
+def test_only_the_last_useful_lines_are_returned():
+    log = "\n".join(f"line {number}" for number in range(MAX_LINES + 10)).encode()
+    logs = get_logs("checkout-api-1", api=FakeApi(log, NO_LOG))
+    assert len(logs.current) == MAX_LINES
+    assert logs.current[-1] == f"line {MAX_LINES + 9}"
+
+
 def test_asks_for_the_last_lines_of_both_containers_in_shop():
     api = FakeApi(b"", b"")
     get_logs("checkout-api-1", api=api)
     assert api.calls == [
-        ("checkout-api-1", "shop", False, MAX_LINES),
-        ("checkout-api-1", "shop", True, MAX_LINES),
+        ("checkout-api-1", "shop", False, READ_LINES),
+        ("checkout-api-1", "shop", True, READ_LINES),
     ]

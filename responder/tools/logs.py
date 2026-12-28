@@ -4,17 +4,23 @@ Plain Python, no AI. It only reads and never changes the cluster.
 Try it by hand: python -m responder.tools.logs
 """
 
+import re
+
 from kubernetes import client, config
 from pydantic import BaseModel
 
 from responder.tools.pods import get_pods
 from responder.tools.redact import redact
 
+READ_LINES = 1000  # read more than we return, because most lines are health checks
 MAX_LINES = 50
 MAX_LINE_LENGTH = 300
+PASSED_HEALTH_CHECK = re.compile(r'"GET /health HTTP/[\d.]+" 200')
 
 
 class PodLogs(BaseModel):
+    """Passed health checks are left out. Failed ones are kept."""
+
     pod: str
     current: list[str] | None  # None: this container never started
     previous: list[str] | None  # None: there was no container before this one
@@ -23,9 +29,10 @@ class PodLogs(BaseModel):
 def clean(raw: bytes) -> list[str]:
     """Hide secrets first, then cut. Cutting first could split a secret and miss it."""
     lines = redact(raw.decode("utf-8", errors="replace")).splitlines()
+    useful = [line for line in lines if not PASSED_HEALTH_CHECK.search(line)]
     return [
         line if len(line) <= MAX_LINE_LENGTH else line[:MAX_LINE_LENGTH] + " [cut]"
-        for line in lines
+        for line in useful[-MAX_LINES:]
     ]
 
 
@@ -35,7 +42,7 @@ def read_log(api: client.CoreV1Api, pod: str, namespace: str, previous: bool) ->
             pod,
             namespace,
             previous=previous,
-            tail_lines=MAX_LINES,
+            tail_lines=READ_LINES,
             _request_timeout=10,
             _preload_content=False,  # give us the raw text, not a guess at its type
         )
