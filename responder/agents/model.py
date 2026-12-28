@@ -10,7 +10,7 @@ MODEL_NAME = "openai/gpt-oss-120b"
 
 
 def get_model() -> ChatGroq:
-    load_dotenv()  # reads GROQ_API_KEY from the .env file
+    load_dotenv(override=True)  # the key in .env wins over an old one in the terminal
     return ChatGroq(model=MODEL_NAME, temperature=0, max_retries=5)
 
 
