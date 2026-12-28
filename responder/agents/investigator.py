@@ -2,18 +2,21 @@
 
 Start the read server first, then: python -m responder.agents.investigator
 """
-
 import asyncio
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import wrap_tool_call
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.callbacks import get_usage_metadata_callback
+from langchain_core.messages import BaseMessage, ToolMessage
 
+from responder.agents.evidence import find_invented, real_results
 from responder.agents.model import get_model
-from responder.agents.prompts import INVESTIGATOR
+from responder.agents.prompts import CONCLUDE, INVESTIGATOR
 from responder.agents.read_tools import load_read_tools
+from responder.schemas import Hypothesis
 
 MAX_STEPS = 25
+MAX_ANSWERS = 2  # the first answer and one retry
 
 @wrap_tool_call
 async def reject_invented_inputs(request, handler):
@@ -54,15 +57,44 @@ async def investigate(alert: str) -> list[BaseMessage]:
     return result["messages"]
 
 
+async def conclude(alert: str, messages: list[BaseMessage]) -> Hypothesis:
+    """Stage 2: name the cause, using only what the tools really returned."""
+    facts = "\n\n".join(
+        f"Result of {tool}:{result}" for tool, result in real_results(messages).items()
+    )
+    model = get_model().with_structured_output(Hypothesis, method="json_schema", strict=True)
+    question = [
+        {"role": "system", "content": CONCLUDE},
+        {"role": "user", "content": f"{alert}\n\n{facts}"},
+    ]
+    for _ in range(MAX_ANSWERS):
+        hypothesis = await model.ainvoke(question)
+        invented = find_invented(hypothesis.evidence, messages)
+        if not invented:
+            return hypothesis
+        quotes = "\n".join(f"- {item.source}: {item.quote}" for item in invented)
+        print(f"Refused, not in the tool results:\n{quotes}")
+        question += [
+            {"role": "assistant", "content": hypothesis.model_dump_json()},
+            {
+                "role": "user",
+                "content": f"These quotes are not in the results of the tool you named:\n{quotes}\n"
+                "Answer again. Copy each quote exactly.",
+            },
+        ]
+    raise ValueError("The AI could not support its answer with real evidence.")
+
+
 async def main() -> None:
-    messages = await investigate("Alert: checkout-api in the shop namespace may have a problem.")
-    replies = [message for message in messages if isinstance(message, AIMessage)]
-    for reply in replies:
-        for call in reply.tool_calls:
-            print("Tool:", call["name"], call["args"])
-    print("\n" + replies[-1].text)
-    print("\nAI requests:", len(replies))
-    print("Tokens:", sum(reply.usage_metadata["total_tokens"] for reply in replies))
+    alert = "Alert: checkout-api in the shop namespace may have a problem."
+    with get_usage_metadata_callback() as usage:
+        messages = await investigate(alert)
+        for message in messages:
+            for call in getattr(message, "tool_calls", []):
+                print("Tool:", call["name"], call["args"])
+        hypothesis = await conclude(alert, messages)
+    print(hypothesis.model_dump_json(indent=2))
+    print("Tokens:", sum(model["total_tokens"] for model in usage.usage_metadata.values()))
 
 
 if __name__ == "__main__":

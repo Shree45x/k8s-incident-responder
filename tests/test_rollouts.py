@@ -92,3 +92,7 @@ def test_only_the_newest_versions_are_returned():
     assert len(history) == MAX_REVISIONS
     assert history[-1].revision == 8
     assert history[0].changes == []
+    
+def test_only_the_newest_version_is_current():
+    api = FakeApi(version(3, old="1"), version(2, image="checkout-api:9.9-missing"))
+    assert [info.current for info in get_rollout_history(api=api)] == [False, False, True]    

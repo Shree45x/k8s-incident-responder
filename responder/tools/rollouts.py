@@ -18,6 +18,7 @@ OLD_REVISIONS = "deployment.kubernetes.io/revision-history"
 
 class RevisionInfo(BaseModel):
     revision: int
+    current: bool  # True only for the newest version. The others are history
     created_at: datetime | None  # None: an old version was used again, so no time is stored
     image: str
     changes: list[str] | None  # None: the version before it is no longer kept
@@ -67,6 +68,7 @@ def get_rollout_history(
         history.append(
             RevisionInfo(
                 revision=number,
+                current=number == max(versions),
                 created_at=replica_set.metadata.creation_timestamp if number == first else None,
                 image=replica_set.spec.template.spec.containers[0].image,
                 changes=diff(settings(before[0]), settings(replica_set)) if before else None,
