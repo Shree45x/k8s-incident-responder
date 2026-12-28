@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from responder.tools.redact import redact
 
-MAX_EVENTS = 30
+MAX_EVENTS = 15  # every event is sent to the AI again with each request
 MAX_MESSAGE_LENGTH = 500
 
 
