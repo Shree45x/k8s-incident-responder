@@ -46,14 +46,17 @@ Fix: a `startupProbe` and a 5 second timeout in `k8s/base/deployment.yaml`.
 
 ## Test status
 
-Run of 26 December 2026, 15:36, on an overloaded laptop.
+Clean run of 26 December 2026, 17:44, with only the kind cluster running.
 
 | Fault | Caused and diagnosed | Recovery confirmed |
 | --- | --- | --- |
-| Out of memory | Yes | No: the app came back, but the repeated 300 MB request was refused |
-| Wrong image | Yes | Yes |
-| Missing setting | Yes | No: the cluster lost its connection during the restart |
+| Out of memory | Yes | Yes: the same 300 MB request worked with the 512Mi limit |
+| Wrong image | Yes | Yes: rolled back |
+| Missing setting | Yes | Yes: setting restored from Git, then restarted |
 
-- The new health check settings have not been tested on the cluster.
-- `summary.txt` says "Baseline: app healthy", but the pod was not ready at that moment. An early version of the
-  script did not check this. The current version does.
+**Health checks:** with the old settings, the healthy pod had restarted 3 times in 88 minutes. With the new
+settings, no healthy pod restarted during this run. The run was short and the laptop was less busy, so the new
+settings are not yet proven under heavy load.
+
+**Earlier run:** at 15:36, two recoveries failed while the laptop ran two clusters. That output is in the Git
+history of `evidence/`.
